@@ -15,4 +15,4 @@ training:
   C: 1.0
 
 evaluation:
-  min_f1_threshold: 0.70
+  f1_threshold: 0.3

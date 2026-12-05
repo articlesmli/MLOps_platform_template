@@ -31,10 +31,22 @@ jobs:
         python -c "
         import os, pandas as pd
         os.makedirs('data', exist_ok=True)
-        pd.DataFrame({
-            'text': ['Q3 earnings beat expectations with robust revenue growth', 'Regulatory headwinds threaten upcoming product launches', 'Stable cash flow reported across all core operating segments', 'Missed revenue estimates and lower guidance trigger market selloff'],
-            'label': [1, 0, 1, 0]
-        }).to_csv('data/financial_sentiment.csv', index=False)
+        pos = [
+            'Q3 earnings beat analyst expectations with strong revenue growth.',
+            'Net income surged driven by robust cloud and institutional demand.',
+            'Operating margins expanded across core commercial banking segments.',
+            'Record quarterly profit and raised full-year revenue guidance.',
+            'Strong cash flow growth supports increased shareholder dividends.'
+        ] * 10
+        neg = [
+            'Missed revenue estimates and lowered forward earnings guidance.',
+            'Regulatory headwinds and compliance costs pressured profit margins.',
+            'Supply chain disruptions caused a sharp decline in quarterly income.',
+            'Rising debt refinancing costs and default risks triggered a selloff.',
+            'Operating losses widened amid weaker institutional trading volume.'
+        ] * 10
+        df = pd.DataFrame({'text': pos + neg, 'label': [1]*50 + [0]*50})
+        df.to_csv('data/financial_sentiment.csv', index=False)
         "
         python src/validate.py
 

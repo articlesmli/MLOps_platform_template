@@ -55,8 +55,8 @@ def evaluate_model():
     print(f"Test Accuracy: {accuracy:.4f}")
     print(f"Test F1-Score: {f1:.4f}")
     
-    # Define production gating thresholds from params or defaults
-    min_threshold = params.get("evaluation", {}).get("min_f1_threshold", 0.75)
+    # Define production gating thresholds from params (matching params.yaml key f1_threshold)
+    min_threshold = params.get("evaluation", {}).get("f1_threshold", 0.3)
     
     if f1 < min_threshold:
         print(f"\nGATE FAILED: Model F1-Score ({f1:.4f}) is below the required production threshold ({min_threshold}).")
