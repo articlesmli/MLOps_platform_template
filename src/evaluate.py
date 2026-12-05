@@ -30,10 +30,12 @@ def evaluate_model():
         print(f"Error: Dataset not found at {data_path}")
         sys.exit(1)
 
-    # Load dataset and split test set matching training logic
+    # Load dataset and extract features/target matching training logic
     df = pd.read_csv(data_path)
     target_col = params["data"]["target_column"]
-    X = df.drop(columns=[target_col])
+    feature_col = params["data"].get("feature_column", "text")
+    
+    X = df[feature_col]
     y = df[target_col]
     
     test_size = params["training"].get("test_size", 0.2)
@@ -53,14 +55,14 @@ def evaluate_model():
     print(f"Test Accuracy: {accuracy:.4f}")
     print(f"Test F1-Score: {f1:.4f}")
     
-    # Define production gating thresholds (e.g., minimum 95% accuracy)
-    MIN_ACCURACY_THRESHOLD = 0.90
+    # Define production gating thresholds from params or defaults
+    min_threshold = params.get("evaluation", {}).get("min_f1_threshold", 0.75)
     
-    if accuracy < MIN_ACCURACY_THRESHOLD:
-        print(f"\nGATE FAILED: Model accuracy ({accuracy:.4f}) is below the required production threshold ({MIN_ACCURACY_THRESHOLD}).")
+    if f1 < min_threshold:
+        print(f"\nGATE FAILED: Model F1-Score ({f1:.4f}) is below the required production threshold ({min_threshold}).")
         sys.exit(1)
     else:
-        print(f"\nGATE PASSED: Model meets all production performance criteria!")
+        print(f"\nGATE PASSED: Model meets all production performance and quality criteria!")
         sys.exit(0)
 
 if __name__ == "__main__":

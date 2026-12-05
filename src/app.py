@@ -1,17 +1,15 @@
 from pathlib import Path
 import os
 import pickle
+import time
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Response, status
 from pydantic import BaseModel, Field
 import mlflow.sklearn
 
-# Define request body schema using Pydantic
-class IrisInput(BaseModel):
-    sepal_length: float = Field(..., gt=0, description="Sepal length in cm")
-    sepal_width: float = Field(..., gt=0, description="Sepal width in cm")
-    petal_length: float = Field(..., gt=0, description="Petal length in cm")
-    petal_width: float = Field(..., gt=0, description="Petal width in cm")
+# Define request body schema for financial text sentiment
+class FinancialTextInsightInput(BaseModel):
+    text: str = Field(..., min_length=3, description="Financial news text, earnings report snippet, or regulatory filing excerpt")
 
     model_config = {
         "protected_namespaces": ()
@@ -24,8 +22,7 @@ model = None
 async def lifespan(app: FastAPI):
     # --- STARTUP LOGIC ---
     global model
-    # Target MLflow Registry URI pointing to the Production model stage/alias
-    mlflow_model_uri = os.getenv("MLFLOW_MODEL_URI", "models:/iris_classification_model/Production")
+    mlflow_model_uri = os.getenv("MLFLOW_MODEL_URI", "models:/financial_sentiment_model/Production")
     
     # Option 1: Load from MLflow Model Registry (Primary Governance Path)
     try:
@@ -37,24 +34,24 @@ async def lifespan(app: FastAPI):
 
         # Option 2: Fallback to local pickle artifact
         if not LOCAL_MODEL_PATH.exists():
-            print(f"Warning: Model artifact not found at {LOCAL_MODEL_PATH}. API will fail predictions until a model is placed here.")
+            print(f"Warning: Model artifact not found at {LOCAL_MODEL_PATH}. API will fail predictions until trained.")
         else:
             try:
                 with open(LOCAL_MODEL_PATH, "rb") as f:
                     model = pickle.load(f)
-                print("Model loaded successfully into serving memory from local path using pickle!")
+                print("Model loaded successfully into serving memory from local pickle path!")
             except Exception as ex:
                 print(f"Error loading local model with pickle: {ex}")
 
-    yield  # Runs the application
+    yield  # Runs the application session
     
     # --- SHUTDOWN LOGIC ---
-    print("Shutting down inference API application...")
+    print("Shutting down financial inference API application...")
 
 app = FastAPI(
-    title="MLOps Universal Platform - Inference API",
-    description="Serves real-time predictions for the Iris classification benchmark suite with model registry version control.",
-    version="1.0.0",
+    title="Enterprise Financial MLOps Platform - Inference API",
+    description="Serves low-latency real-time sentiment predictions for financial news and documents with MLflow model registry control.",
+    version="2.0.0",
     lifespan=lifespan
 )
 
@@ -66,61 +63,38 @@ def health_check(response: Response):
             "message": "Service degraded: Model artifact not loaded",
             "status": "unhealthy",
             "model_loaded": False,
-            "service": "iris-mlops-inference"
+            "service": "financial-sentiment-mlops-inference"
         }
     return {
-        "message": "Welcome to the Iris MLOps Inference API",
+        "message": "Welcome to the Enterprise Financial MLOps Inference API",
         "status": "healthy",
         "model_loaded": True,
-        "service": "iris-mlops-inference"
+        "service": "financial-sentiment-mlops-inference"
     }
 
-@app.get("/predict")
-def predict_get(
-    sepal_length: float = 5.1, 
-    sepal_width: float = 3.5, 
-    petal_length: float = 1.4, 
-    petal_width: float = 0.2
-):
-    if model is None:
-        raise HTTPException(status_code=503, detail="Model artifact not found or not loaded.")
-    
-    features = [[sepal_length, sepal_width, petal_length, petal_width]]
-    
-    try:
-        prediction = model.predict(features)
-        class_names = ["setosa", "versicolor", "virginica"]
-        predicted_class = class_names[int(prediction[0])] if int(prediction[0]) < len(class_names) else str(prediction[0])
-        
-        return {
-            "method": "GET",
-            "prediction": int(prediction[0]),
-            "class_name": predicted_class,
-            "info": "For programmatic access, use POST /predict with a JSON body."
-        }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
 @app.post("/predict")
-def predict(data: IrisInput):
+def predict(data: FinancialTextInsightInput):
     if model is None:
-        raise HTTPException(status_code=503, detail="Model artifact not found or not loaded.")
+        raise HTTPException(status_code=503, detail="Model artifact not found or not loaded in memory.")
     
-    features = [[
-        data.sepal_length,
-        data.sepal_width,
-        data.petal_length,
-        data.petal_width
-    ]]
+    start_time = time.time()
     
     try:
-        prediction = model.predict(features)
-        class_names = ["setosa", "versicolor", "virginica"]
-        predicted_class = class_names[int(prediction[0])] if int(prediction[0]) < len(class_names) else str(prediction[0])
+        # Pass raw text payload to the scikit-learn pipeline (TF-IDF vectorizer handles string internally)
+        prediction = model.predict([data.text])
+        probabilities = model.predict_proba([data.text])[0] if hasattr(model, "predict_proba") else None
+        
+        latency_ms = (time.time() - start_time) * 1000
+        label_map = {0: "Negative / Bearish", 1: "Positive / Bullish"}
+        pred_int = int(prediction[0])
+        sentiment_name = label_map.get(pred_int, f"Class {pred_int}")
         
         return {
-            "prediction": int(prediction[0]),
-            "class_name": predicted_class
+            "text": data.text,
+            "prediction_label": pred_int,
+            "sentiment": sentiment_name,
+            "confidence": float(max(probabilities)) if probabilities is not None else None,
+            "latency_ms": round(latency_ms, 2)
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=f"Inference execution failed: {str(e)}")

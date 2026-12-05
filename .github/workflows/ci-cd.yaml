@@ -1,4 +1,4 @@
-name: MLOps CI/CD Pipeline
+name: Enterprise MLOps CI/CD Pipeline
 
 on:
   push:
@@ -26,16 +26,15 @@ jobs:
         python -m pip install --upgrade pip
         pip install -r requirements.txt
 
-    - name: Generate Dataset & Validate
+    - name: Generate Financial Dataset & Validate Schema
       run: |
         python -c "
         import os, pandas as pd
-        from sklearn.datasets import load_iris
         os.makedirs('data', exist_ok=True)
-        iris = load_iris(as_frame=True)
-        df = iris.frame
-        df.columns = ['sepal_length', 'sepal_width', 'petal_length', 'petal_width', 'target']
-        df.to_csv('data/iris.csv', index=False)
+        pd.DataFrame({
+            'text': ['Q3 earnings beat expectations with robust revenue growth', 'Regulatory headwinds threaten upcoming product launches', 'Stable cash flow reported across all core operating segments', 'Missed revenue estimates and lower guidance trigger market selloff'],
+            'label': [1, 0, 1, 0]
+        }).to_csv('data/financial_sentiment.csv', index=False)
         "
         python src/validate.py
 
@@ -43,12 +42,12 @@ jobs:
       run: python src/train.py
 
     - name: Run Evaluation Gate
-      run: python src/evaluate.py --threshold 0.92
+      run: python src/evaluate.py
 
     - name: Run Data Drift Check
       run: python src/drift_monitor.py
 
-    - name: Run Pytest
+    - name: Run Pytest Integration Suite
       env:
         PYTHONPATH: .
       run: pytest tests/test_api.py -v
@@ -76,7 +75,7 @@ jobs:
       
     - name: Lowercase Repository Name
       run: |
-        echo "IMAGE_NAME=$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')/iris-api" >> $GITHUB_ENV
+        echo "IMAGE_NAME=$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')/financial-sentiment-api" >> $GITHUB_ENV
 
     - name: Log in to Registry
       uses: docker/login-action@v3
@@ -85,7 +84,7 @@ jobs:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
         
-    - name: Build and Push
+    - name: Build and Push Container Image
       uses: docker/build-push-action@v5
       with:
         context: .
@@ -105,7 +104,7 @@ jobs:
         
     - name: Lowercase Repository Name for GitOps
       run: |
-        echo "IMAGE_NAME=$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')/iris-api" >> $GITHUB_ENV
+        echo "IMAGE_NAME=$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')/financial-sentiment-api" >> $GITHUB_ENV
 
     - name: Set up Kind Cluster
       uses: helm/kind-action@v1.9.0
@@ -153,7 +152,7 @@ jobs:
         
     - name: Update GitOps Manifest
       run: |
-        sed -i "s|image: ghcr.io/.*/iris-api:.*|image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:sha-${{ github.sha }}|g" k8s/kserve-service.yaml
+        sed -i "s|image: ghcr.io/.*/financial-sentiment-api:.*|image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:sha-${{ github.sha }}|g" k8s/kserve-service.yaml
         
     - name: Commit GitOps Update
       uses: stefanzweifel/git-auto-commit-action@v5

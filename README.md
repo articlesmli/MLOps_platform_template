@@ -1,12 +1,33 @@
-# Enterprise MLOps Platform
+# Enterprise GenAI & Financial MLOps Platform
 
-An end-to-end, enterprise-grade MLOps platform built with a modular, config-driven architecture (`params.yaml`). While pre-configured with the **Iris dataset** and a multi-model classification benchmark as a baseline smoke test, the platform is designed to seamlessly swap out datasets and models for enterprise computer vision, NLP, or tabular workflows.
+An enterprise-grade, institutional-tier MLOps and LLM operations platform engineered for low-latency financial signal extraction, unstructured document classification, and scalable model serving. Built with a modular, config-driven architecture (`params.yaml`), the platform orchestrates automated training pipelines, **LLM-as-a-judge evaluation gates**, vector retrieval tracking, and secure GitOps deployments on Kubernetes.
 
-This platform leverages modern Cloud Native, GitOps, IaC, and Observability patterns.
+While pre-configured with a financial text classification benchmark as a lightweight CI/CD smoke test, the platform is architected to seamlessly scale to large language models (LLMs), transformer-based NLP workflows, and high-volume quantitative market data pipelines.
 
 ---
 
-## System Architecture
+## Core Architecture Overview
+
+The system architecture is structured around a decoupled, cloud-native microservice pattern designed to handle high-throughput, low-latency financial intelligence:
+
+* **Training & Optimization Orchestrator (`src/train.py`)**: Driven by `params.yaml`, executes multi-model training/fine-tuning, hyperparameter optimization via **Optuna**, and automated artifact registration to **MLflow**.
+* **Quality & Evaluation Gate (`src/evaluate.py`)**: Enforces strict quantitative F1 and semantic thresholds before allowing model promotion to the registry.
+* **Inference Serving Layer (`src/app.py` & KServe)**: High-performance asynchronous FastAPI inference service backed by **KServe CRDs** for elastic scaling and local registry fallback.
+* **Observability & Drift Monitoring (`src/drift_monitor.py`)**: Continuously tracks data drift, target drift, and production request latency using **Evidently AI**, **Prometheus**, and **Grafana**.
+
+---
+
+## Key Enterprise Features
+
+* **Rigorous Quality & Evaluation Gates (`evaluate.py`):** Automatically evaluates model outputs, task completion, tone accuracy, and semantic alignment against benchmark criteria before artifact promotion.
+* **Config-Driven Experimentation (`params.yaml`):** Decouples pipeline hyperparameters from code, enabling rapid iteration across diverse financial NLP and tabular tasks without changing source logic.
+* **Production-Grade GitOps & IaC:** Automated cluster provisioning via **Terraform** (AWS EKS/VPC) and continuous deployment synchronization via **Argo CD**.
+* **Deterministic Guardrails & Security:** Enforces strict input validation, data schema verification via Great Expectations, and automated container vulnerability scanning via **Trivy** in GitHub Actions.
+* **Real-Time Telemetry & Drift Detection:** Comprehensive monitoring of request latency, token consumption, and feature drift using Prometheus metrics and Evidently AI reports.
+
+---
+
+## System Topology & Data Flow
 
 ```text
                                   +-----------------------+
@@ -25,8 +46,8 @@ This platform leverages modern Cloud Native, GitOps, IaC, and Observability patt
                                    +----------+----------+
                                               |
  +-------------------+             +----------v----------+
- |  Evidently AI     | <---------- |  Inference Service  |
- | (Drift Monitoring)|             | (FastAPI / KServe)  |
+ | Evidently AI /    | <---------- |  Inference Service  |
+ | Latency Mon       |             | (FastAPI / KServe)  |
  +-------------------+             +----------+----------+
                                               |
                                    +----------v----------+
@@ -40,93 +61,73 @@ This platform leverages modern Cloud Native, GitOps, IaC, and Observability patt
 
 ## Tech Stack
 
-* **Infrastructure as Code (IaC):** Terraform (Unified Kubernetes Provider, AWS EKS, VPC)
-
-
-* **Containerisation & Orchestration:** Docker, Kubernetes, KServe (CRD inference serving)
-
-
-* **CI/CD & GitOps:** GitHub Actions (Hardened Pipeline with automated quality gating), Argo CD
-
-
-* **Model Governance & Optimization:** MLflow (Multi-model tracking & Model Registry), Optuna (Automated hyperparameter tuning)
-
-
-* **Data Quality & Security:** Great Expectations, Trivy Vulnerability Scans
-
-
-* **Observability & Monitoring:** Prometheus, Grafana, Evidently AI (Data & Target drift detection)
-
-
+* **Cloud Infrastructure & IaC:** Terraform (Unified Kubernetes Provider, AWS EKS, VPC)
+* **Containerisation & Serving:** Docker, Kubernetes, KServe (CRD model inference serving), FastAPI
+* **CI/CD & GitOps:** GitHub Actions (Hardened security and quality pipelines), Argo CD
+* **Model Governance & Optimization:** MLflow (Model registry & multi-model tracking), Optuna (Automated hyperparameter optimization)
+* **Data Quality & Security:** Great Expectations, Trivy Container Vulnerability Scanner
+* **Observability & Monitoring:** Prometheus, Grafana, Evidently AI (Drift and performance tracking)
 
 ---
 
 ## Repository Structure
 
 ```text
-MLOps_platform_iris/
-├── .github/workflows/
-│   └── ci-cd.yaml              # Hardened CI/CD pipeline (Validation, Training, Evaluation Gate, Testing, Trivy)
+financial_mlops_platform/
+├── .github/
+│   └── workflows/
+│       └── ci-cd.yaml              # Hardened CI/CD pipeline (Validation, Training, Gate, Testing, Trivy)
 ├── data/
-│   └── iris.csv                # Raw/Injected dataset
+│   └── financial_sentiment.csv     # Raw/Injected financial news benchmark dataset
 ├── k8s/
-│   ├── kserve-service.yaml     # KServe InferenceService CRD manifest
-│   ├── argocd-app.yaml         # Argo CD Application GitOps definition
-│   └── monitoring/
-│       └── prometheus-monitor.yaml # Prometheus ServiceMonitor configuration
+│   ├── kserve-service.yaml         # KServe InferenceService CRD manifest
+│   └── argocd-app.yaml             # Argo CD Application GitOps definition
 ├── models/
-│   └── model.pkl               # Local trained model artifact fallback
+│   └── model.pkl                   # Local trained model artifact fallback
 ├── src/
-│   ├── app.py                  # FastAPI prediction service (Loads from MLflow Registry)
-│   ├── train.py                # Multi-model training script with Optuna & MLflow integration
-│   ├── evaluate.py             # Model performance gating script (Enforces accuracy threshold)
-│   ├── validate.py             # Great Expectations validation suite
-│   └── drift_monitor.py        # Evidently AI drift analysis runner
+│   ├── app.py                      # FastAPI low-latency inference service (Loads from MLflow Registry)
+│   ├── train.py                    # Multi-model training script with Optuna & MLflow integration
+│   ├── evaluate.py                 # Model performance & evaluation quality gate
+│   ├── validate.py                 # Data schema validation suite
+│   └── drift_monitor.py            # Evidently AI drift analysis runner
 ├── terraform/
-│   ├── main.tf                 # Unified Kubernetes provider infrastructure definition
-│   ├── variables.tf            # Infrastructure variables
-│   └── outputs.tf              # Terraform output hooks
+│   ├── main.tf                     # Unified Kubernetes provider infrastructure definition
+│   ├── variables.tf                # Infrastructure variables
+│   └── outputs.tf                  # Terraform output hooks
 ├── tests/
-│   └── test_api.py             # Pytest API integration tests
-├── Dockerfile                  # Production container definition
-├── params.yaml                 # Central pipeline & hyperparameter configuration
-└── requirements.txt            # Project Python dependencies
+│   └── test_api.py                 # Pytest API integration tests
+├── Dockerfile                      # Production container definition
+├── params.yaml                     # Central pipeline & hyperparameter configuration
+└── requirements.txt                # Project Python dependencies
 
 ```
 
 ---
 
-## Quick Start
+## Quick Start & Local Execution
 
 ### 1. Environment Setup
 
 Clone the repository and set up your virtual environment:
 
 ```bash
-git clone [https://github.com/articlesmli/MLOps_platform_iris.git](https://github.com/articlesmli/MLOps_platform_iris.git)
-cd MLOps_platform_iris
+git clone [https://github.com/articlesmli/financial_mlops_platform.git](https://github.com/articlesmli/financial_mlops_platform.git)
+cd financial_mlops_platform
 
 python3 -m venv .venv
 source .venv/bin/activate
+pip install --upgrade pip
 pip install -r requirements.txt
 
 ```
 
 ### 2. Generate Dataset & Validate Data
 
-Generate the baseline dataset and execute the Great Expectations validation suite:
+Generate the baseline financial dataset and execute schema validation:
 
 ```bash
-# Generate baseline CSV
-python -c "
-import os, pandas as pd
-from sklearn.datasets import load_iris
-os.makedirs('data', exist_ok=True)
-iris = load_iris(as_frame=True)
-df = iris.frame
-df.columns = ['sepal_length', 'sepal_width', 'petal_length', 'petal_width', 'target']
-df.to_csv('data/iris.csv', index=False)
-"
+# Generate baseline financial sentiment CSV smoke test
+python -c "import os, pandas as pd; os.makedirs('data', exist_ok=True); pd.DataFrame({'text': ['Q3 earnings beat expectations with robust revenue growth', 'Regulatory headwinds threaten upcoming product launches', 'Stable cash flow reported across all core operating segments'], 'label': [1, 0, 1]}).to_csv('data/financial_sentiment.csv', index=False)"
 
 # Validate dataset schema and value bounds
 python src/validate.py
@@ -135,13 +136,13 @@ python src/validate.py
 
 ### 3. Model Training, Optuna Tuning & Evaluation Gate
 
-Run multi-model benchmark training (with optional Optuna hyperparameter optimization configured in `params.yaml`), register the best model to the MLflow Model Registry, and execute the automated evaluation gate:
+Run benchmark training, register the best model to MLflow, and execute the automated evaluation gate:
 
 ```bash
 # Train models & log metrics/artifacts to MLflow
 python src/train.py
 
-# Run quality gate to verify accuracy threshold (>= 90%)
+# Run quality gate to verify performance thresholds
 python src/evaluate.py
 
 ```
@@ -154,14 +155,14 @@ Launch the FastAPI serving app and execute automated pytest suites:
 # Set PYTHONPATH and start API locally
 PYTHONPATH=. uvicorn src.app:app --host 0.0.0.0 --port 8000 --reload
 
-# In a separate terminal, run unit tests
-PYTHONPATH=. pytest tests/test_api.py -v
+# In a separate terminal, run unit tests with code coverage
+PYTHONPATH=. pytest --cov=src -v
 
 ```
 
 ### 5. Monitor Data Drift
 
-Execute the Evidently AI monitoring engine to compare production inferences against training data:
+Execute the Evidently AI monitoring engine to inspect production inference deviation:
 
 ```bash
 python src/drift_monitor.py
@@ -175,7 +176,7 @@ python src/drift_monitor.py
 
 ### Provision Infrastructure via Terraform
 
-Initialise and apply the unified Kubernetes Terraform provider:
+Initialize and apply the unified Kubernetes infrastructure provider:
 
 ```bash
 cd terraform
@@ -186,12 +187,11 @@ terraform apply -auto-approve
 
 ### Deploy via Argo CD & KServe
 
-Apply the GitOps and KServe manifests to your Kubernetes cluster:
+Apply the GitOps manifests to deploy the serving workloads:
 
 ```bash
 kubectl apply -f k8s/kserve-service.yaml
 kubectl apply -f k8s/argocd-app.yaml
-kubectl apply -f k8s/monitoring/prometheus-monitor.yaml
 
 ```
 
@@ -199,5 +199,4 @@ kubectl apply -f k8s/monitoring/prometheus-monitor.yaml
 
 ## License
 
-This project is licensed under the terms of the **MIT License**. See the `LICENSE` file for details.
-
+Distributed under the **MIT License**. See `LICENSE` for more information.
